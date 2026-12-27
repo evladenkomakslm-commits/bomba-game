@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка микрофона</title>
+<style>
+  body { font-family:system-ui,sans-serif; background:#16121f; color:#f6f1ff; max-width:440px; margin:0 auto; padding:20px; }
+  button { font:inherit; font-size:20px; font-weight:700; width:100%; padding:18px; margin-bottom:10px; border:0; border-radius:14px; background:#ff7a1a; color:#1b0d00; }
+  pre { white-space:pre-wrap; word-break:break-word; background:#251f33; border-radius:14px; padding:14px; font-size:15px; }
+</style>
+</head>
+<body>
+<h2>Проверка микрофона</h2>
+<p>Нажми кнопку и скажи три слова: по-турецки «elma, muz, karpuz».</p>
+<button data-lang="tr-TR">🇹🇷 Türkçe</button>
+<button data-lang="ru-RU">🇷🇺 По-русски</button>
+<pre id="log"></pre>
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const log = t => document.getElementById("log").textContent += t + "\n";
+let rec = null;
+log(navigator.userAgent);
+if (!SR) log("Распознавания речи в этом браузере нет.");
+document.querySelectorAll("button").forEach(b => b.onclick = () => {
+  if (!SR) return;
+  rec?.abort();
+  const r = rec = new SR();
+  r.lang = b.dataset.lang; r.interimResults = true;
+  log("\n--- " + r.lang + " ---");
+  r.onstart = () => log("слушаю");
+  r.onspeechstart = () => log("слышу речь");
+  r.onresult = e => { const x = e.results[e.results.length - 1]; log((x.isFinal ? "ИТОГ: " : "… ") + x[0].transcript); };
+  r.onnomatch = () => log("не разобрал");
+  r.onerror = e => log("ошибка: " + e.error);
+  r.onend = () => log("конец");
+  try { r.start(); } catch (e) { log("не запустился: " + e.name); }
+});
+</script>
+</body>
+</html>
