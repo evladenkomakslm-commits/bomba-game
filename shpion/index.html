@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шпион</title>
+<meta name="claude:search" content="Шпион: игра на троих на одном телефоне. Двое знают локацию, третий шпион, игроки задают друг другу вопросы, потом голосуют. Похоже на Spyfall и «Находку для шпиона».">
+<style>
+  :root { --bg:#0f1720; --card:#1b2735; --text:#eef4fb; --muted:#90a4ba; --accent:#4cc3ff; --bad:#ff5d6c; --ok:#3ddc84; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  main { max-width:440px; margin:0 auto; min-height:100dvh; padding:20px; display:flex; flex-direction:column; gap:14px; }
+  .big { font-size:84px; text-align:center; line-height:1.1; }
+  h1 { font-size:34px; text-align:center; overflow-wrap:anywhere; }
+  p { color:var(--muted); line-height:1.45; text-align:center; }
+  input { width:100%; padding:14px 16px; font-size:18px; border-radius:14px; border:2px solid transparent; background:var(--card); color:var(--text); }
+  input:focus { border-color:var(--accent); outline:none; }
+  button { font:inherit; font-weight:700; font-size:19px; padding:17px; border:0; border-radius:16px; background:var(--accent); color:#03131f; cursor:pointer; }
+  button.alt { background:var(--card); color:var(--text); }
+  button.bad { background:var(--bad); color:#25030a; }
+  .card { background:var(--card); border-radius:20px; padding:20px; text-align:center; line-height:1.5; }
+  .label { font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); }
+  .word { font-size:32px; font-weight:800; margin-top:8px; }
+  .clock { font-size:72px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid button, .grid div { font-size:15px; padding:12px 8px; }
+  .grid div { background:var(--card); border-radius:12px; text-align:center; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; overflow-wrap:anywhere; }
+  .push { margin-top:auto; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script>
+const PLACES = ["Отель","Самолёт","Пляж","Больница","Школа","Ресторан","Казино","Цирк","Космическая станция","Подводная лодка","Банк","Супермаркет","Театр","Поезд","Горнолыжный курорт","Зоопарк","Полицейский участок","Киностудия","Свадьба","Баня","Аэропорт","Круизный лайнер","Музей","Спортзал"];
+const QUESTIONS = ["Как ты тут обычно одет?","Здесь шумно?","Ты тут по работе или отдыхаешь?","Сюда пускают детей?","Что здесь можно поесть?","Как часто ты здесь бываешь?","Тут нужен билет?","Что тебя здесь больше всего бесит?","Сколько здесь народу?","Ты бы пришёл сюда на свидание?"];
+const KEY = "shpion-v1", MINUTES = 5;
+let s = { names:["","",""], score:[0,0,0] };
+let spy, place, starter, timer = null, deadline = 0;
+
+const app = document.getElementById("app");
+const rnd = n => Math.floor(Math.random() * n);
+const name = i => s.names[i].trim() || "Игрок " + (i + 1);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+
+// маленький помощник: элемент с текстом и обработчиком
+function el(tag, text = "", cls = "", onclick) {
+  const e = document.createElement(tag);
+  e.textContent = text; e.className = cls;
+  if (onclick) e.onclick = onclick;
+  return e;
+}
+function box(cls, ...kids) { const d = el("div", "", cls); d.append(...kids); return d; }
+function screen(...kids) { clearInterval(timer); app.replaceChildren(...kids); scrollTo(0, 0); }
+
+function setup() {
+  const inputs = s.names.map((v, i) => {
+    const e = el("input");
+    e.value = v; e.maxLength = 14; e.placeholder = "Игрок " + (i + 1); e.autocomplete = "off";
+    e.oninput = () => { s.names[i] = e.value; save(); };
+    return e;
+  });
+  screen(el("div", "🕵️", "big"), el("h1", "Шпион"),
+    el("p", "Двое знают, где вы находитесь. Третий шпион и не знает. Задавайте друг другу вопросы и вычислите его."),
+    ...inputs, el("button", "Раздать роли", "push", newRound));
+}
+
+function newRound() {
+  spy = rnd(3); starter = rnd(3);
+  place = PLACES[rnd(PLACES.length)];
+  handOver(0);
+}
+
+function handOver(i) {
+  screen(el("div", "📱", "big"), el("p", "Передайте телефон игроку"), el("h1", name(i)),
+    el("p", "Остальные не подглядывают"),
+    el("button", "Я " + name(i) + ", показать роль", "push", () => role(i)));
+}
+
+function role(i) {
+  const card = i === spy
+    ? box("card", el("div", "Твоя роль", "label"), el("div", "🕵️ Ты шпион", "word"), el("p", "Не спались и пойми, где вы"))
+    : box("card", el("div", "Локация", "label"), el("div", place, "word"), el("p", "Ты не шпион"));
+  screen(el("h1", name(i)), card,
+    el("button", i < 2 ? "Запомнил, скрыть" : "Запомнил, начинаем", "push", () => i < 2 ? handOver(i + 1) : startTalk()));
+}
+
+function startTalk() {
+  deadline = Date.now() + MINUTES * 60000;
+  talk();
+}
+
+function talk() {
+  const clock = el("div", "", "clock");
+  const question = el("div", "Нажмите кнопку, если нечего спросить", "card");
+  const list = box("grid", ...PLACES.map(p => el("div", p)));
+  list.style.display = "none";
+  screen(clock,
+    el("p", "Первым спрашивает " + name(starter) + ". Отвечающий задаёт следующий вопрос."),
+    question,
+    el("button", "Подсказать вопрос", "alt", () => question.textContent = QUESTIONS[rnd(QUESTIONS.length)]),
+    el("button", "Список локаций", "alt", () => list.style.display = list.style.display === "none" ? "grid" : "none"),
+    list,
+    el("button", "Голосуем", "push", vote),
+    el("button", "Я шпион и знаю локацию", "bad", guess));
+  const draw = () => {
+    const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    clock.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (!left) vote();
+  };
+  timer = setInterval(draw, 250);
+  draw();
+}
+
+function vote() {
+  screen(el("div", "☝️", "big"), el("h1", "Кто шпион?"),
+    el("p", "На счёт три покажите пальцем. Нажмите на того, кого выбрали двое. Если все показали на разных, побеждает шпион."),
+    ...[0,1,2].map(i => el("button", name(i), "alt", () => {
+      if (i === spy) caught(); else finish(true, "Мимо! " + name(i) + " не шпион.");
+    })),
+    el("button", "Ничья, все на разных", "bad", () => finish(true, "Договориться не вышло.")));
+  if (Date.now() < deadline) app.append(el("button", "← Назад к вопросам", "alt", talk));
+}
+
+function caught() {
+  screen(el("div", "🎯", "big"), el("h1", "Шпион пойман!"),
+    el("p", name(spy) + ", у тебя последний шанс: угадай локацию, и победа твоя."),
+    el("button", "Угадывать", "push", guess));
+}
+
+function guess() {
+  screen(el("h1", "Где мы?"), el("p", "Отвечает только шпион. Попытка одна."),
+    box("grid", ...PLACES.map(p => el("button", p, "alt", () =>
+      finish(p === place, p === place ? "Шпион угадал локацию." : "Шпион назвал «" + p + "» и ошибся.")))));
+}
+
+function finish(spyWon, why) {
+  [0,1,2].forEach(i => {
+    if (spyWon && i === spy) s.score[i] += 2;
+    if (!spyWon && i !== spy) s.score[i] += 1;
+  });
+  save();
+  screen(el("div", spyWon ? "🕵️" : "🎉", "big"),
+    el("h1", spyWon ? "Победил шпион" : "Шпион проиграл"), el("p", why),
+    box("card", el("div", "Шпионом был", "label"), el("div", name(spy), "word"),
+      el("div", "Локация", "label"), el("div", place, "word")),
+    box("card", ...[0,1,2].map(i => box("row", el("span", name(i)), el("span", "⭐ " + s.score[i])))),
+    el("button", "Ещё раунд", "push", newRound),
+    el("button", "Сбросить счёт", "alt", () => { s.score = [0,0,0]; save(); setup(); }));
+}
+
+function boot(data) {
+  try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  if (data?.names) s = data;
+  setup();
+}
+window.claude?.hot?.snapshot(() => s);
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
