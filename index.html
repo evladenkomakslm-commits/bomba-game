@@ -31,6 +31,10 @@
   #heard { min-height:3em; font-size:18px; }
   #play.voice #pass { flex:0; min-height:0; font-size:16px; padding:14px; background:var(--card); color:var(--text); }
   #play.voice #pass br { display:none; }
+  .langs { display:flex; gap:8px; }
+  .langs[hidden] { display:none; }
+  .langs button { flex:1; background:var(--card); color:var(--muted); font-size:18px; }
+  .langs button.sel { background:var(--accent); color:#1b0d00; }
   .who { font-size:34px; font-weight:800; text-align:center; overflow-wrap:anywhere; }
   .bomb { font-size:96px; text-align:center; line-height:1.1; }
   .bomb.tick { animation:tick .18s; }
@@ -49,7 +53,7 @@
     <div class="player"><input id="n0" maxlength="14" placeholder="Игрок 1" autocomplete="off"><select id="l0" aria-label="Язык игрока 1"><option value="ru-RU">RU</option><option value="tr-TR">TR</option></select></div>
     <div class="player"><input id="n1" maxlength="14" placeholder="Игрок 2" autocomplete="off"><select id="l1" aria-label="Язык игрока 2"><option value="ru-RU">RU</option><option value="tr-TR">TR</option></select></div>
     <div class="player"><input id="n2" maxlength="14" placeholder="Игрок 3" autocomplete="off"><select id="l2" aria-label="Язык игрока 3"><option value="ru-RU">RU</option><option value="tr-TR">TR</option></select></div>
-    <p>Версия 3: ответы проверяются по словарю</p>
+    <p>Версия 4: большой переключатель языка</p>
     <p id="note">Ответы принимаются голосом. Выберите язык каждого: RU или TR.</p>
     <button id="start" class="push">Играть</button>
   </section>
@@ -67,7 +71,7 @@
     <div class="bomb" id="bomb">💣</div>
     <div class="who" id="turn"></div>
     <p id="heard" aria-live="polite"></p>
-    <button id="lang" class="ghost push"></button>
+    <div id="lang" class="langs push"><button data-lang="ru-RU">🇷🇺 По-русски</button><button data-lang="tr-TR">🇹🇷 Türkçe</button></div>
     <button id="undo" class="ghost" hidden>↩ Не считается, вернуть ход</button>
     <button id="pass">Назвал!<br>Передаю →</button>
   </section>
@@ -165,7 +169,7 @@ function tick() {
 }
 
 function showLang() {
-  $("lang").textContent = "Слушаю: " + (s.langs[s.turn] === "tr-TR" ? "Türkçe 🇹🇷" : "русский 🇷🇺") + " (сменить)";
+  document.querySelectorAll("#lang button").forEach(btn => btn.classList.toggle("sel", btn.dataset.lang === s.langs[s.turn]));
   $("lang").hidden = !voice;
 }
 
@@ -343,10 +347,12 @@ $("light").onclick = () => {
   $("turn").textContent = name(s.turn);
   showLang(); show("play"); lockPass(); tick(); listen();
 };
-$("lang").onclick = () => {
-  s.langs[s.turn] = s.langs[s.turn] === "tr-TR" ? "ru-RU" : "tr-TR";
-  save(); showLang(); listen();
-};
+document.querySelectorAll("#lang button").forEach(btn => btn.onclick = () => {
+  s.langs[s.turn] = btn.dataset.lang;
+  save(); showLang();
+  $("heard").textContent = btn.dataset.lang === "tr-TR" ? "Türkçe söyle 🎙" : "Говори по-русски 🎙";
+  listen();
+});
 $("undo").onclick = () => {
   if (!deadline) return;
   s.turn = (s.turn + 2) % 3; passes--; said.pop();
